@@ -22,7 +22,8 @@ void gatt_svr_subscribe_cb(struct ble_gap_event *event);
 void gatt_svr_reset_heart_rate_subscription(void);
 int gatt_svc_init(void);
 
-extern QueueHandle_t disp_queue;
+extern QueueHandle_t oled_queue;
+extern QueueHandle_t seg_queue;
 
 typedef enum
 {

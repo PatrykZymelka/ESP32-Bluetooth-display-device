@@ -7,63 +7,7 @@
 #include "7_segment.h"
 #include "common.h"
 
-int get_int_len(int input)
-{
-    int result = 0;
-
-    while (input != 0)
-    {
-        input = input / 10;
-        result++;
-    }
-
-    return result;
-}
-
-void shift_char_array_left(char *c)
-{
-    int temp = *c;
-    for (int i = 0; i < 7; i++)
-    {
-        *(c + i) = *(c + i + 1);
-    }
-    *(c + 7) = temp;
-}
-
-void seven_segment_allign_left_and_right_part(int val_left, int val_right, char *output)
-{
-    output[8] = '\0';
-
-    val_left = val_left % 10000;
-    val_right = val_right % 10000;
-
-    int len_left = get_int_len(val_left);
-    int len_right = get_int_len(val_right);
-
-    for (int i = 0; i < len_left; i++)
-    {
-        int val = val_left % 10;
-        output[3 - i] = val + '0';
-        val_left = val_left / 10;
-    }
-    for (int j = 0; j < 4 - len_left; j++)
-    {
-        output[j] = '0';
-    }
-
-    for (int i = 0; i < len_right; i++)
-    {
-        int val = val_right % 10;
-        output[7 - i] = val + '0';
-        val_right = val_right / 10;
-    }
-    for (int j = 0; j < 4 - len_right; j++)
-    {
-        output[4 + j] = '0';
-    }
-}
-
-void max7219_7_segment_display_task(void *pvParameter)
+max7219_t spi_init()
 {
     spi_host_device_t host_id = 1;
 
@@ -85,19 +29,75 @@ void max7219_7_segment_display_task(void *pvParameter)
 
     ESP_ERROR_CHECK(max7219_init_desc(&dev, host_id, MAX7219_MAX_CLOCK_SPEED_HZ, CONFIG_EXAMPLE_PIN_NUM_CS));
     ESP_ERROR_CHECK(max7219_init(&dev));
+    return dev;
+}
 
-    int left = 0;
-    int right = 0;
+void set_7seg_output(char *out_reg, int *curr_out_len, char *msg_text, int side)
+{
+    int msg_text_len = 0;
+    while (msg_text[msg_text_len] != '\0')
+    {
+        msg_text_len++;
+    }
+    int k = 0;
+    if (side == 0) // Left side operations
+    {
+        for (int j = 0; j < 4 - msg_text_len; j++)
+        {
+            out_reg[j] = ' ';
+        }
+        for (int i = 4 - msg_text_len; i < 4; i++)
+        {
+            out_reg[i] = msg_text[k];
+            k++;
+        }
+    }
+    else if (side == 1) // Right side operations
+    {
+        int k = 0;
+        for (int j = 4; j < 8 - msg_text_len; j++)
+        {
+            out_reg[j] = ' ';
+        }
+        for (int i = 8 - msg_text_len; i < 8; i++)
+        {
+            out_reg[i] = msg_text[k];
+            k++;
+        }
+    }
+}
+
+void max7219_7_segment_display_task(void *pvParameter)
+{
+    max7219_t dev = spi_init();
     char output_register[9] = {'0', '0', '0', '0', '0', '0', '0', '0', '\0'};
+    int current_output_len = 8;
+    int side = 0;
+    disp_msg_t msg;
+
+    while (seg_queue == NULL)
+    {
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
     while (1)
     {
-        left += 2;
-        right += 25;
+        if (xQueueReceive(seg_queue, &msg, portMAX_DELAY) != pdTRUE)
+        {
+            continue;
+        }
 
-        seven_segment_allign_left_and_right_part(left, right, output_register);
-        printf("Reg = %s\n", output_register);
+        if (msg.field == DISP_CLOCK1)
+        {
+            side = 0; // Left side
+        }
+        else if (msg.field == DISP_CLOCK2)
+        {
+            side = 1; // Rigth side
+        }
+        set_7seg_output(output_register, &current_output_len, msg.text, side);
+        // seven_segment_allign_left_and_right_part(left, right, output_register);
+        // printf("Reg = %s\n", output_register);
         max7219_clear(&dev);
         max7219_draw_text_7seg(&dev, 0, output_register);
-        vTaskDelay(pdMS_TO_TICKS(CONFIG_EXAMPLE_DELAY));
     }
 }

@@ -38,7 +38,7 @@ void two_oled_display_i2c_task(void *pvParameter)
     char text[OLED_MAX_CHARS + 1];
     char last_oled[2][OLED_MAX_CHARS + 1];
 
-    while (disp_queue == NULL)
+    while (oled_queue == NULL)
     {
         vTaskDelay(pdMS_TO_TICKS(50));
     }
@@ -50,24 +50,16 @@ void two_oled_display_i2c_task(void *pvParameter)
 
     while (1)
     {
-        if (xQueueReceive(disp_queue, &msg, portMAX_DELAY) != pdTRUE)
+        if (xQueueReceive(oled_queue, &msg, portMAX_DELAY) != pdTRUE)
         {
             continue;
         }
 
-        switch (msg.field)
-        {
-        case DISP_OLED1:
-        case DISP_OLED2:
-        {
-            int idx = (msg.field == DISP_OLED1) ? 0 : 1;
+        int idx = (msg.field == DISP_OLED1) ? 0 : 1;
 
-            /* Skip the redraw (and the flicker) if nothing changed */
-            if (strcmp(text, last_oled[idx]) == 0)
-            {
-                break;
-            }
-
+        /* Skip the redraw (and the flicker) if nothing changed */
+        if (strcmp(text, last_oled[idx]) != 0)
+        {
             if (idx == 0)
             {
                 display_OLED1(&dev_hdl, msg.text);
@@ -77,11 +69,6 @@ void two_oled_display_i2c_task(void *pvParameter)
                 display_OLED2(&dev_hdl, msg.text);
             }
             strcpy(last_oled[idx], msg.text);
-            break;
-        }
-
-        default:
-            break;
         }
     }
 }

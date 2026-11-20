@@ -12,7 +12,8 @@
 #define DISP_STR_MAX 20
 
 /* Queue the display task reads from. Created in gatt_svc_init().*/
-QueueHandle_t disp_queue = NULL;
+QueueHandle_t oled_queue = NULL;
+QueueHandle_t seg_queue = NULL;
 
 /* Private function declarations */
 
@@ -89,11 +90,11 @@ static bool clock_text_valid(const char *s)
     int digits = 0;
     for (; *s; s++)
     {
-        if (*s >= '0' && *s <= '9')
+        if ((*s >= '0' && *s <= '9') || *s == '-' || *s == ' ')
         {
             digits++;
         }
-        else if (*s != '.' && *s != '-' && *s != ' ')
+        else if (*s != '.')
         {
             return false;
         }
@@ -140,11 +141,23 @@ static int display_chr_access(uint16_t conn_handle, uint16_t attr_handle, struct
              conn_handle, attr_handle, msg.text);
 
     /* Don't draw in the BLE host task: hand the value to the display task */
-    if (disp_queue == NULL || xQueueSend(disp_queue, &msg, 0) != pdTRUE)
+    if (msg.field == DISP_CLOCK1 || msg.field == DISP_CLOCK2)
     {
-        ESP_LOGW(TAG, "display queue full or missing, value dropped");
-        return BLE_ATT_ERR_INSUFFICIENT_RES;
+        if (seg_queue == NULL || xQueueSend(seg_queue, &msg, 0) != pdTRUE)
+        {
+            ESP_LOGW(TAG, "7 segment queue full or missing, value dropped");
+            return BLE_ATT_ERR_INSUFFICIENT_RES;
+        }
     }
+    else if (msg.field == DISP_OLED1 || msg.field == DISP_OLED2)
+    {
+        if (oled_queue == NULL || xQueueSend(oled_queue, &msg, 0) != pdTRUE)
+        {
+            ESP_LOGW(TAG, "oled queue full or missing, value dropped");
+            return BLE_ATT_ERR_INSUFFICIENT_RES;
+        }
+    }
+
     return 0;
 }
 
@@ -228,16 +241,25 @@ int gatt_svc_init(void)
     int rc = 0;
 
     /* 1. Display queue, so a write can never hit a NULL handle */
-    if (disp_queue == NULL)
+    if (oled_queue == NULL)
     {
-        disp_queue = xQueueCreate(8, sizeof(disp_msg_t));
-        if (disp_queue == NULL)
+        oled_queue = xQueueCreate(8, sizeof(disp_msg_t));
+        if (oled_queue == NULL)
         {
             ESP_LOGE(TAG, "failed to create display queue");
             return BLE_HS_ENOMEM;
         }
     }
 
+    if (seg_queue == NULL)
+    {
+        seg_queue = xQueueCreate(8, sizeof(disp_msg_t));
+        if (seg_queue == NULL)
+        {
+            ESP_LOGE(TAG, "failed to create display queue");
+            return BLE_HS_ENOMEM;
+        }
+    }
     /* 2. GATT service initialization */
     ble_svc_gatt_init();
 
