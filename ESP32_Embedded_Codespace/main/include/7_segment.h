@@ -7,10 +7,8 @@
 #include <max7219.h>
 #include <esp_idf_lib_helpers.h>
 
-int get_int_len(int input);
+max7219_t spi_init();
 
-void shift_char_array_left(char *c);
-
-void seven_segment_allign_left_and_right_part(int val_left, int val_right, char *output);
+void set_7seg_output(char *msg_text, int side);
 
 void max7219_7_segment_display_task(void *pvParameter);

@@ -7,6 +7,8 @@
 #include "7_segment.h"
 #include "common.h"
 
+char output_register[9] = {' ', ' ', ' ', '1', ' ', ' ', ' ', '2', '\0'};
+
 max7219_t spi_init()
 {
     spi_host_device_t host_id = 1;
@@ -32,7 +34,7 @@ max7219_t spi_init()
     return dev;
 }
 
-void set_7seg_output(char *out_reg, int *curr_out_len, char *msg_text, int side)
+void set_7seg_output(char *msg_text, int side)
 {
     int msg_text_len = 0;
     while (msg_text[msg_text_len] != '\0')
@@ -44,11 +46,11 @@ void set_7seg_output(char *out_reg, int *curr_out_len, char *msg_text, int side)
     {
         for (int j = 0; j < 4 - msg_text_len; j++)
         {
-            out_reg[j] = ' ';
+            output_register[j] = ' ';
         }
         for (int i = 4 - msg_text_len; i < 4; i++)
         {
-            out_reg[i] = msg_text[k];
+            output_register[i] = msg_text[k];
             k++;
         }
     }
@@ -57,11 +59,11 @@ void set_7seg_output(char *out_reg, int *curr_out_len, char *msg_text, int side)
         int k = 0;
         for (int j = 4; j < 8 - msg_text_len; j++)
         {
-            out_reg[j] = ' ';
+            output_register[j] = ' ';
         }
         for (int i = 8 - msg_text_len; i < 8; i++)
         {
-            out_reg[i] = msg_text[k];
+            output_register[i] = msg_text[k];
             k++;
         }
     }
@@ -70,8 +72,6 @@ void set_7seg_output(char *out_reg, int *curr_out_len, char *msg_text, int side)
 void max7219_7_segment_display_task(void *pvParameter)
 {
     max7219_t dev = spi_init();
-    char output_register[9] = {'0', '0', '0', '0', '0', '0', '0', '0', '\0'};
-    int current_output_len = 8;
     int side = 0;
     disp_msg_t msg;
 
@@ -79,6 +79,10 @@ void max7219_7_segment_display_task(void *pvParameter)
     {
         vTaskDelay(pdMS_TO_TICKS(50));
     }
+
+    max7219_clear(&dev);
+    max7219_draw_text_7seg(&dev, 0, output_register);
+
     while (1)
     {
         if (xQueueReceive(seg_queue, &msg, portMAX_DELAY) != pdTRUE)
@@ -94,9 +98,7 @@ void max7219_7_segment_display_task(void *pvParameter)
         {
             side = 1; // Rigth side
         }
-        set_7seg_output(output_register, &current_output_len, msg.text, side);
-        // seven_segment_allign_left_and_right_part(left, right, output_register);
-        // printf("Reg = %s\n", output_register);
+        set_7seg_output(msg.text, side);
         max7219_clear(&dev);
         max7219_draw_text_7seg(&dev, 0, output_register);
     }
