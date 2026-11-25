@@ -94,7 +94,7 @@ static bool clock_text_valid(const char *s)
         {
             digits++;
         }
-        else if (*s != '.')
+        else
         {
             return false;
         }
