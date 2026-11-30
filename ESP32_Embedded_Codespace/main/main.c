@@ -8,6 +8,8 @@
 #include "ble.h"
 #include "gatt_svc.h"
 
+#define DEBOUNCE_DELAY_US 200000ULL
+
 i2c_master_bus_handle_t i2c0_bus_hdl;
 
 void ble_store_config_init(void);
@@ -17,6 +19,11 @@ static void on_stack_reset(int reason);
 static void on_stack_sync(void);
 static void nimble_host_config_init(void);
 static void nimble_host_task(void *param);
+
+static void IRAM_ATTR button_isr(void *arg)
+{
+    ESP_LOGE(TAG, "ISR WORK!");
+}
 
 static void on_stack_reset(int reason)
 {
@@ -69,6 +76,7 @@ void app_main(void)
 
     // ------------------------------------- GPIO Config -----------------------------------------------
 
+    // Transistor GPIOS
     gpio_config_t GPIO_32 = {
         .pin_bit_mask = (1ULL << GPIO_NUM_32),
         .mode = GPIO_MODE_OUTPUT,
@@ -89,6 +97,29 @@ void app_main(void)
 
     gpio_set_level(GPIO_NUM_33, 1);
     gpio_set_level(GPIO_NUM_32, 1);
+
+    // Button inputs GPIO
+
+    gpio_config_t GPIO_4 = {
+        .pin_bit_mask = (1ULL << GPIO_NUM_4),
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_ENABLE,
+        .intr_type = GPIO_INTR_POSEDGE,
+    };
+    gpio_config(&GPIO_4);
+
+    gpio_config_t GPIO_5 = {
+        .pin_bit_mask = (1ULL << GPIO_NUM_5),
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_ENABLE,
+        .intr_type = GPIO_INTR_POSEDGE,
+    };
+    gpio_config(&GPIO_5);
+
+    gpio_install_isr_service(0);
+    gpio_isr_handler_add(GPIO_NUM_5, button_isr, (void *)GPIO_NUM_5);
 
     // ------------------------------------- I2C SSD1306 OLED Display Init -----------------------------------------------
     ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_mst_config, &i2c0_bus_hdl));

@@ -31,6 +31,10 @@ typedef enum
     DISP_CLOCK2,     /* 4-digit 8-segment display #2 */
     DISP_OLED1,      /* OLED string 1 */
     DISP_OLED2,      /* OLED string 2 */
+    DISP_INCREMENT1,
+    DISP_INCREMENT2,
+    DISP_DECREMENT1,
+    DISP_DECREMENT2,
     DISP_FIELD_COUNT
 } disp_field_t;
 

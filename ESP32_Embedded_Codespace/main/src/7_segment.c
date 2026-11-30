@@ -9,6 +9,57 @@
 
 char output_register[9] = {' ', ' ', ' ', '1', ' ', ' ', ' ', '2', '\0'};
 
+static void increment_output(int side)
+{
+    int start = side * 4;
+    for (int i = start + 3; i >= start; i--)
+    {
+        if (output_register[i] >= '0' && output_register[i] <= '8')
+        {
+            output_register[i]++;
+            return;
+        }
+        if (output_register[i] == '9')
+        {
+            output_register[i] = '0';
+            continue;
+        }
+        output_register[i] = '1';
+        return;
+    }
+}
+
+static void decrement_output(int side)
+{
+    // Check if number is positive
+    for (int i = 0; i < 4; i++)
+    {
+        if (i == 3 && (output_register[i] == '0' || output_register[i] == ' '))
+        {
+            return;
+        }
+        else if (output_register[i] != '0' && output_register[i] != ' ')
+        {
+            break;
+        }
+    }
+    int start = side * 4;
+    for (int i = start + 3; i >= start; i--)
+    {
+        if (output_register[i] >= '1' && output_register[i] <= '9')
+        {
+            output_register[i]--;
+            return;
+        }
+        if (output_register[i] == '0')
+        {
+            output_register[i] = '9';
+            continue;
+        }
+        return;
+    }
+}
+
 max7219_t spi_init()
 {
     spi_host_device_t host_id = 1;
@@ -72,7 +123,6 @@ void set_7seg_output(char *msg_text, int side)
 void max7219_7_segment_display_task(void *pvParameter)
 {
     max7219_t dev = spi_init();
-    int side = 0;
     disp_msg_t msg;
 
     while (seg_queue == NULL)
@@ -89,16 +139,29 @@ void max7219_7_segment_display_task(void *pvParameter)
         {
             continue;
         }
-
-        if (msg.field == DISP_CLOCK1)
+        switch (msg.field)
         {
-            side = 0; // Left side
+        case DISP_CLOCK1:
+            set_7seg_output(msg.text, 0);
+            break;
+        case DISP_CLOCK2:
+            set_7seg_output(msg.text, 1);
+            break;
+        case DISP_INCREMENT1:
+            increment_output(0);
+            break;
+        case DISP_INCREMENT2:
+            increment_output(1);
+            break;
+        case DISP_DECREMENT1:
+            decrement_output(0);
+            break;
+        case DISP_DECREMENT2:
+            decrement_output(1);
+            break;
+        default:
+            break;
         }
-        else if (msg.field == DISP_CLOCK2)
-        {
-            side = 1; // Rigth side
-        }
-        set_7seg_output(msg.text, side);
         max7219_clear(&dev);
         max7219_draw_text_7seg(&dev, 0, output_register);
     }
