@@ -7,6 +7,8 @@
 #include "7_segment.h"
 #include "common.h"
 
+#define DELAY 50000
+
 char output_register[9] = {' ', ' ', ' ', '1', ' ', ' ', ' ', '2', '\0'};
 
 static void increment_output(int side)
@@ -135,28 +137,29 @@ void max7219_7_segment_display_task(void *pvParameter)
 
     while (1)
     {
+
         if (xQueueReceive(seg_queue, &msg, portMAX_DELAY) != pdTRUE)
         {
             continue;
         }
         switch (msg.field)
         {
-        case DISP_CLOCK1:
+        case DISP_CLOCK_L:
             set_7seg_output(msg.text, 0);
             break;
-        case DISP_CLOCK2:
+        case DISP_CLOCK_R:
             set_7seg_output(msg.text, 1);
             break;
-        case DISP_INCREMENT1:
+        case DISP_INCREMENT_L:
             increment_output(0);
             break;
-        case DISP_INCREMENT2:
+        case DISP_INCREMENT_R:
             increment_output(1);
             break;
-        case DISP_DECREMENT1:
+        case DISP_DECREMENT_L:
             decrement_output(0);
             break;
-        case DISP_DECREMENT2:
+        case DISP_DECREMENT_R:
             decrement_output(1);
             break;
         default:

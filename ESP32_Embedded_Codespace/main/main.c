@@ -8,7 +8,8 @@
 #include "ble.h"
 #include "gatt_svc.h"
 
-#define DEBOUNCE_DELAY_US 200000ULL
+#define DEBOUNCE_DELAY 300000
+int64_t last_update = 0;
 
 i2c_master_bus_handle_t i2c0_bus_hdl;
 
@@ -20,9 +21,53 @@ static void on_stack_sync(void);
 static void nimble_host_config_init(void);
 static void nimble_host_task(void *param);
 
-static void IRAM_ATTR button_isr(void *arg)
+static void IRAM_ATTR Button_ISR_Incr_L(void *param)
 {
-    ESP_LOGE(TAG, "ISR WORK!");
+    int64_t now = esp_timer_get_time();
+    if (now - last_update < DEBOUNCE_DELAY)
+    {
+        return;
+    }
+    last_update = now;
+    disp_msg_t msg;
+    msg.field = DISP_INCREMENT_L;
+    xQueueSend(seg_queue, &msg, 0);
+}
+static void IRAM_ATTR Button_ISR_Incr_R(void *param)
+{
+    int64_t now = esp_timer_get_time();
+    if (now - last_update < DEBOUNCE_DELAY)
+    {
+        return;
+    }
+    last_update = now;
+    disp_msg_t msg;
+    msg.field = DISP_INCREMENT_R;
+    xQueueSend(seg_queue, &msg, 0);
+}
+static void IRAM_ATTR Button_ISR_Decr_R(void *param)
+{
+    int64_t now = esp_timer_get_time();
+    if (now - last_update < DEBOUNCE_DELAY)
+    {
+        return;
+    }
+    last_update = now;
+    disp_msg_t msg;
+    msg.field = DISP_DECREMENT_R;
+    xQueueSend(seg_queue, &msg, 0);
+}
+static void IRAM_ATTR Button_ISR_Decr_L(void *param)
+{
+    int64_t now = esp_timer_get_time();
+    if (now - last_update < DEBOUNCE_DELAY)
+    {
+        return;
+    }
+    last_update = now;
+    disp_msg_t msg;
+    msg.field = DISP_DECREMENT_L;
+    xQueueSend(seg_queue, &msg, 0);
 }
 
 static void on_stack_reset(int reason)
@@ -77,49 +122,34 @@ void app_main(void)
     // ------------------------------------- GPIO Config -----------------------------------------------
 
     // Transistor GPIOS
-    gpio_config_t GPIO_32 = {
-        .pin_bit_mask = (1ULL << GPIO_NUM_32),
+    gpio_config_t TransistorGPIOS = {
+        .pin_bit_mask = ((1ULL << GPIO_NUM_32) + (1ULL << GPIO_NUM_33)),
         .mode = GPIO_MODE_OUTPUT,
         .pull_up_en = GPIO_PULLUP_DISABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
-    gpio_config(&GPIO_32);
-
-    gpio_config_t GPIO_33 = {
-        .pin_bit_mask = (1ULL << GPIO_NUM_33),
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    gpio_config(&GPIO_33);
+    gpio_config(&TransistorGPIOS);
 
     gpio_set_level(GPIO_NUM_33, 1);
     gpio_set_level(GPIO_NUM_32, 1);
 
     // Button inputs GPIO
 
-    gpio_config_t GPIO_4 = {
-        .pin_bit_mask = (1ULL << GPIO_NUM_4),
+    gpio_config_t BUTTON_GPIOS = {
+        .pin_bit_mask = ((1ULL << GPIO_NUM_5) + (1ULL << GPIO_NUM_4) + (1ULL << GPIO_NUM_16) + (1ULL << GPIO_NUM_17)),
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_DISABLE,
         .pull_down_en = GPIO_PULLDOWN_ENABLE,
         .intr_type = GPIO_INTR_POSEDGE,
     };
-    gpio_config(&GPIO_4);
-
-    gpio_config_t GPIO_5 = {
-        .pin_bit_mask = (1ULL << GPIO_NUM_5),
-        .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_ENABLE,
-        .intr_type = GPIO_INTR_POSEDGE,
-    };
-    gpio_config(&GPIO_5);
+    gpio_config(&BUTTON_GPIOS);
 
     gpio_install_isr_service(0);
-    gpio_isr_handler_add(GPIO_NUM_5, button_isr, (void *)GPIO_NUM_5);
+    gpio_isr_handler_add(GPIO_NUM_5, Button_ISR_Decr_L, NULL);
+    gpio_isr_handler_add(GPIO_NUM_4, Button_ISR_Decr_R, NULL);
+    gpio_isr_handler_add(GPIO_NUM_16, Button_ISR_Incr_R, NULL);
+    gpio_isr_handler_add(GPIO_NUM_17, Button_ISR_Incr_L, NULL);
 
     // ------------------------------------- I2C SSD1306 OLED Display Init -----------------------------------------------
     ESP_ERROR_CHECK(i2c_new_master_bus(&i2c_mst_config, &i2c0_bus_hdl));

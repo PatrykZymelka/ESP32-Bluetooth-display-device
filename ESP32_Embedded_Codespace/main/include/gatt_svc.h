@@ -27,14 +27,14 @@ extern QueueHandle_t seg_queue;
 
 typedef enum
 {
-    DISP_CLOCK1 = 0, /* 4-digit 8-segment display #1 */
-    DISP_CLOCK2,     /* 4-digit 8-segment display #2 */
-    DISP_OLED1,      /* OLED string 1 */
-    DISP_OLED2,      /* OLED string 2 */
-    DISP_INCREMENT1,
-    DISP_INCREMENT2,
-    DISP_DECREMENT1,
-    DISP_DECREMENT2,
+    DISP_CLOCK_L = 0, /* 4-digit 8-segment display #1 */
+    DISP_CLOCK_R,     /* 4-digit 8-segment display #2 */
+    DISP_OLED_L,      /* OLED string 1 */
+    DISP_OLED_R,      /* OLED string 2 */
+    DISP_INCREMENT_L,
+    DISP_INCREMENT_R,
+    DISP_DECREMENT_L,
+    DISP_DECREMENT_R,
     DISP_FIELD_COUNT
 } disp_field_t;
 

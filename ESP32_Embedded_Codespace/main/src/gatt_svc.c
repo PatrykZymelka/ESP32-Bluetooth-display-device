@@ -53,27 +53,27 @@ static const struct ble_gatt_svc_def gatt_svr_svcs[] = {
              {/* Clock 1 */
               .uuid = &display_clock1_uuid.u,
               .access_cb = display_chr_access,
-              .arg = (void *)(uintptr_t)DISP_CLOCK1,
+              .arg = (void *)(uintptr_t)DISP_CLOCK_L,
               .flags = DISP_CHR_FLAGS,
-              .val_handle = &display_val_handle[DISP_CLOCK1]},
+              .val_handle = &display_val_handle[DISP_CLOCK_L]},
              {/* Clock 2 */
               .uuid = &display_clock2_uuid.u,
               .access_cb = display_chr_access,
-              .arg = (void *)(uintptr_t)DISP_CLOCK2,
+              .arg = (void *)(uintptr_t)DISP_CLOCK_R,
               .flags = DISP_CHR_FLAGS,
-              .val_handle = &display_val_handle[DISP_CLOCK2]},
+              .val_handle = &display_val_handle[DISP_CLOCK_R]},
              {/* OLED line 1 */
               .uuid = &display_oled1_uuid.u,
               .access_cb = display_chr_access,
-              .arg = (void *)(uintptr_t)DISP_OLED1,
+              .arg = (void *)(uintptr_t)DISP_OLED_L,
               .flags = DISP_CHR_FLAGS,
-              .val_handle = &display_val_handle[DISP_OLED1]},
+              .val_handle = &display_val_handle[DISP_OLED_L]},
              {/* OLED line 2 */
               .uuid = &display_oled2_uuid.u,
               .access_cb = display_chr_access,
-              .arg = (void *)(uintptr_t)DISP_OLED2,
+              .arg = (void *)(uintptr_t)DISP_OLED_R,
               .flags = DISP_CHR_FLAGS,
-              .val_handle = &display_val_handle[DISP_OLED2]},
+              .val_handle = &display_val_handle[DISP_OLED_R]},
              {
                  0, /* No more characteristics in this service. */
              }}},
@@ -131,7 +131,7 @@ static int display_chr_access(uint16_t conn_handle, uint16_t attr_handle, struct
     msg.text[out_len] = '\0';
 
     /* Segment clocks only accept digits, '.', '-' and ' ' */
-    if (msg.field <= DISP_CLOCK2 && !clock_text_valid(msg.text))
+    if (msg.field <= DISP_CLOCK_R && !clock_text_valid(msg.text))
     {
         ESP_LOGW(TAG, "clock write rejected, bad text: \"%s\"", msg.text);
         return BLE_ATT_ERR_VALUE_NOT_ALLOWED;
@@ -141,7 +141,7 @@ static int display_chr_access(uint16_t conn_handle, uint16_t attr_handle, struct
              conn_handle, attr_handle, msg.text);
 
     /* Don't draw in the BLE host task: hand the value to the display task */
-    if (msg.field == DISP_CLOCK1 || msg.field == DISP_CLOCK2)
+    if (msg.field == DISP_CLOCK_L || msg.field == DISP_CLOCK_R)
     {
         if (seg_queue == NULL || xQueueSend(seg_queue, &msg, 0) != pdTRUE)
         {
@@ -149,7 +149,7 @@ static int display_chr_access(uint16_t conn_handle, uint16_t attr_handle, struct
             return BLE_ATT_ERR_INSUFFICIENT_RES;
         }
     }
-    else if (msg.field == DISP_OLED1 || msg.field == DISP_OLED2)
+    else if (msg.field == DISP_OLED_L || msg.field == DISP_OLED_R)
     {
         if (oled_queue == NULL || xQueueSend(oled_queue, &msg, 0) != pdTRUE)
         {

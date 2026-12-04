@@ -55,7 +55,7 @@ void two_oled_display_i2c_task(void *pvParameter)
             continue;
         }
 
-        int idx = (msg.field == DISP_OLED1) ? 0 : 1;
+        int idx = (msg.field == DISP_OLED_L) ? 0 : 1;
 
         /* Skip the redraw (and the flicker) if nothing changed */
         if (strcmp(text, last_oled[idx]) != 0)
